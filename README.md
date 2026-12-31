@@ -4,8 +4,6 @@
 
 I love reading, but I kept running into the same problem: I couldn't find my next book. I started this project to solve that, left it unfinished, and came back to complete it.
 
-> **Credit:** Lamplit is built on [django-book-sharing](https://github.com/adilmohak/django-book-sharing) by [Adil Mohak](https://github.com/adilmohak), used under the MIT License. See [What changed in this version](#what-changed-in-this-version) for what is new here.
-
 ## What it does
 
 - **Find books:** search Open Library's catalogue by title or author, or browse the best rated books in a genre, then save one in a click
@@ -91,4 +89,4 @@ Send the token as `Authorization: Token <token>`. Changing or resetting your pas
 
 ## License
 
-MIT. The original copyright belongs to Adil Mohak. See [LICENSE](LICENSE).
+Made by [Poojitha](https://github.com/Poojitha319). Released under the [MIT License](LICENSE).

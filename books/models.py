@@ -1,50 +1,28 @@
-from django.db import models
-from django.contrib.auth.views import get_user_model
-from django.db.models.signals import pre_save
-from django.core.validators import MaxValueValidator, MinValueValidator
-from django.urls import reverse
 from autoslug import AutoSlugField
-from django.utils.text import slugify
-from django.db.models import Q
-# rating
+from django.conf import settings
 from django.contrib.contenttypes.fields import GenericRelation
+from django.db import models
+from django.db.models import Q
+from django.urls import reverse
 from star_ratings.models import Rating
 
-# from django.core.validators import validate_slug
 
-# from .utils import unique_slug_generator
+# Cloth colours for spines and covers, matching .cloth-0 to .cloth-5 in style.css.
+# Broad labels such as "Classics" are left out, so a more specific genre decides.
+CLOTH = {
+    0: ("Science Fiction", "Science", "Business", "Psychology", "Sports"),
+    1: ("Mystery", "Children's", "Cookbooks", "Travel", "Self Help"),
+    2: ("Romance", "Comics", "Graphic Novels", "Music", "Art"),
+    3: ("Fantasy", "Young Adult", "Christian"),
+    4: ("Poetry", "Biography", "Memoir"),
+    5: ("Horror", "Thriller", "History", "Historical Fiction"),
+}
+GENRE_CLOTH = {genre: colour for colour, genres in CLOTH.items() for genre in genres}
 
-User = get_user_model()
 
-Art = "Art"
-Biography = "Biography" 
-Business = "Business" 
-Children = "Children's" 
-Christian = "Christian" 
-Classics = "Classics" 
-Comics = "Comics" 
-Cookbooks = "Cookbooks" 
-Ebooks = "Ebooks" 
-Fantasy = "Fantasy" 
-Fiction = "Fiction" 
-Graphic_Novels = "Graphic Novels" 
-Historical_Fiction = "Historical Fiction" 
-History = "History" 
-Horror = "Horror" 
-Memoir = "Memoir" 
-Music = "Music" 
-Mystery = "Mystery" 
-Nonfiction = "Nonfiction" 
-Poetry = "Poetry" 
-Psychology = "Psychology" 
-Romance = "Romance" 
-Science = "Science" 
-Science_Fiction = "Science Fiction" 
-Self_Help = "Self Help" 
-Sports = "Sports" 
-Thriller = "Thriller" 
-Travel = "Travel" 
-Young_Adult = "Young Adult"
+def cover_image_url(cover_id):
+    """A cover picture hosted by Open Library."""
+    return "https://covers.openlibrary.org/b/id/{}-M.jpg".format(cover_id) if cover_id else ""
 
 
 class Genres(models.Model):
@@ -62,7 +40,6 @@ class BookManager(models.Manager):
                          Q(summary__icontains=query)| 
                          Q(slug__icontains=query)| 
                          Q(author__icontains=query)|
-                        #  Q(genres__icontains=query)|
                          Q(timestamp__icontains=query)
                         )
             qs = qs.filter(or_lookup).distinct() # distinct() is often necessary with Q lookups
@@ -71,18 +48,18 @@ class BookManager(models.Manager):
 
 class Book(models.Model):
     title = models.CharField(max_length=120)
-    # slug = models.SlugField(blank=True)
     slug = AutoSlugField(populate_from='title', unique=True)
-    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     author = models.CharField(max_length=120, blank=True, null=True)
     summary = models.TextField(blank=True, null=True)
-    # genres = models.TextField(choices=GENRES, blank=True, null=True)
     genres = models.ManyToManyField(Genres, blank=True)
     cover_page = models.ImageField(upload_to='cover_pages/%Y/%m/%d', default='default_book_cover.png')
+    # Set when the book was found in Open Library
+    work_key = models.CharField(max_length=40, unique=True, null=True, blank=True, editable=False)
+    cover_id = models.PositiveIntegerField(null=True, blank=True, editable=False)
     timestamp = models.DateTimeField(auto_now_add=True)
     ratings = GenericRelation(Rating, related_query_name='books')
 
-    # SLUG_REGEX = re.compile('^[-\w]+$')
     objects = BookManager()
 
 
@@ -97,35 +74,32 @@ class Book(models.Model):
     
     @property
     def avg_rating(self):
-        avg = 0
-        try:
-            rating = Rating.objects.get(object_id=self.id)
-            avg = rating.average
-        except:
-            pass
-        return avg
+        ratings = list(self.ratings.all())  # uses prefetched ratings when available
+        return ratings[0].average if ratings else 0
+
+    def can_be_changed_by(self, user):
+        """Catalogue books are shared by every reader, so nobody can edit or delete them."""
+        return self.user_id == user.pk and not self.work_key
+
+    @property
+    def cover_url(self):
+        """An uploaded cover, or the catalogue's. Empty means we draw one from the title."""
+        if self.cover_page and self.cover_page.name != "default_book_cover.png":
+            return self.cover_page.url
+        return cover_image_url(self.cover_id)
+
+    @property
+    def cloth(self):
+        """Colour number (0-5) for the spine and cover. Books in one genre share a colour."""
+        colours = (GENRE_CLOTH.get(genre.genres) for genre in self.genres.all())
+        return next((colour for colour in colours if colour is not None), 0)
 
     class Meta:
         ordering = ['-timestamp']
 
-    # def save(self, *args, **kwargs):
-    #     # value = str(self.title + self.id)
-    #     # if self.slug == None:
-    #     super().save(*args, **kwargs)
-        
-    #     value = "{obj_title}-{obj_id}".format(obj_title=self.title, obj_id=self.id)
-    #     self.slug = slugify(value, allow_unicode=True)
-
-# def pre_save_receiver(sender, instance, *args, **kwargs): 
-#    if not instance.slug: 
-#        instance.slug = unique_slug_generator(instance) 
-
-
-# pre_save.connect(pre_save_receiver, sender = Book) 
-
 
 class Review(models.Model):
-    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     book = models.ForeignKey(Book, on_delete=models.CASCADE, related_name="book_review")
     review = models.TextField()
     timestamp = models.DateTimeField(auto_now_add=True)
@@ -135,37 +109,13 @@ class Review(models.Model):
 
 
 class BooklistManager(models.Manager):
-    def new_or_get(self, request):
-        # for key, value in self.request.session.items():
-        #     print("\n", '{} => {}'.format(key, value), "\n")
-        book_id = request.session.get("book_id", None)
-        qs = self.get_queryset().filter(id=book_id)
-        if qs.count() == 1:
-            new_obj = False
-            book_obj = qs.first()
-            if request.user.is_authenticated and book_obj.user is None:
-                book_obj.user = request.user
-                book_obj.save()
-        else:
-            book_obj = Booklist.objects.new(user=request.user)
-            new_obj = True
-            # request.session['book_id'] = book_obj.id
-        return book_obj, new_obj
-
-    def new(self, user=None):
-        # user_obj = None
-        # if user is not None:
-        if user.is_authenticated:
-            user_obj = user
-            if self.model.objects.filter(user=user_obj).count() > 0:
-                return self.model.objects.get(user=user_obj)
-            return self.model.objects.create(user=user_obj)
-        return None
+    def for_user(self, user):
+        """Return the user's booklist, creating it the first time."""
+        return self.filter(user=user).first() or self.create(user=user)
 
 
 class Booklist(models.Model):
-    # user = models.OneToOneField(User, on_delete=models.CASCADE)
-    user = models.ForeignKey(User, null=True, blank=True, on_delete=models.CASCADE)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE)
     books = models.ManyToManyField(Book, blank=True)
 
     objects = BooklistManager()

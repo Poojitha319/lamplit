@@ -1,82 +1,34 @@
-from django.shortcuts import render, redirect
-from django.http import HttpResponse
-from django.contrib.auth.decorators import login_required
-from django.views import generic
 from django.contrib import messages
-from django.contrib.auth import update_session_auth_hash
-from django.contrib.auth import authenticate, login
-from django.contrib.auth.forms import (
-    UserCreationForm,
-    UserChangeForm,
-    PasswordChangeForm,
-)
-from django.views.generic import View, FormView
-
-from django.http import JsonResponse
-from django.core import serializers
+from django.contrib.auth import login, update_session_auth_hash
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import PasswordChangeForm
+from django.shortcuts import redirect, render
+from django.views import generic
 
 from books.models import Book, Booklist
 
-# from .mixins import UserCreateAjaxFormMixin
-from .forms import UserUpdateForm, UserCreateForm
+from .forms import UserCreateForm, UserUpdateForm
 from .models import User
 
 
 class CreateUserView(generic.FormView):
-    # model = User
-    # fields = ['email', 'password']
     form_class = UserCreateForm
     template_name = "accounts/user_form.html"
     success_url = "/accounts/profile/"
 
-    def form_invalid(self, form):
-        response = super(CreateUserView, self).form_invalid(form)
-        return response
-
     def form_valid(self, form):
-        response = super(CreateUserView, self).form_valid(form)
-
-        user = form.save(commit=False)
-        password = form.cleaned_data["password"]
-        user.set_password(password)
-        user.save()
-
-        authenticate(
-            email=form.cleaned_data["email"],
-            password=form.cleaned_data["password"],
-        )
-        login(self.request, user)
-        ser_user = serializers.serialize(
-            "json",
-            [
-                user,
-            ],
-        )
-        return response
-
-
-# class CreateUserView(generic.CreateView):
-#     model = User
-#     fields = ['email', 'password']
-#     success_url = '/accounts/profile/'
-
-#     def form_valid(self, form):
-#         super(CreateUserView, self).form_valid(form)
-#         user = form.save()
-#         authenticate(email=form.cleaned_data['email'], password=form.cleaned_data['password'],)
-#         login(self.request, user)
-#         return redirect('accounts:user_profile')
+        login(self.request, form.save())
+        return super().form_valid(form)
 
 
 @login_required
 def profile_page(request):
-    # user = request.user
     user_books = Book.objects.filter(user=request.user)
-    booklist_obj = Booklist.objects.new_or_get(request)
+    booklist_obj = Booklist.objects.for_user(request.user)
     return render(
         request,
         "accounts/user_profile.html",
-        {"user_books": user_books, "booklist_obj": booklist_obj},
+        {"user_books": user_books, "book_list_obj": booklist_obj},
     )
 
 
@@ -86,12 +38,9 @@ class UserDetailView(generic.DetailView):
 
     def get_context_data(self, **kwargs):
         context = super(UserDetailView, self).get_context_data(**kwargs)
-        try:
-            book_list_obj = Booklist.objects.get(user=self.get_object())
-        except:
-            book_list_obj = Booklist.objects.new(user=self.get_object())
+        book_list_obj = Booklist.objects.filter(user=self.object).first()
         context["detail_user_booklist"] = book_list_obj
-        context["detail_user_books"] = Book.objects.filter(user=self.get_object())
+        context["detail_user_books"] = Book.objects.filter(user=self.object)
         return context
 
 

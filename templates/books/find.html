@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% block title %}Find books | Lamplit{% endblock %}
+{% block content %}
+<div class="page">
+    <div class="page-head"><div><h1>Find your next book</h1><p>Search by title or author, or start from the kind of story you want tonight.</p></div></div>
+    <form class="find" role="search">
+        <label class="sr-only" for="find-q">Title or author</label>
+        <input id="find-q" type="search" name="q" value="{{ query }}" placeholder="Title or author" maxlength="200" required>
+        <button class="btn" type="submit">Search</button>
+    </form>
+    <ul class="choices" aria-label="Genres">
+        {% for name in choices %}<li><a href="?genre={{ name|urlencode }}"{% if name == choice %} aria-current="true"{% endif %}>{{ name }}</a></li>{% endfor %}
+    </ul>
+    {% if failed %}
+    <div class="empty" role="alert"><h2>Open Library is not answering</h2><p>Try again in a minute. Books already on the shelf still work.</p><a class="btn" href="{% url 'books:books' %}">See all books</a></div>
+    {% elif results %}
+    <h2 class="found">{% if query %}Results for "{{ query }}"{% else %}{{ choice }}, best rated first{% endif %}</h2>
+    <ul class="books">
+        {% for book in results %}
+        <li>
+            {% include 'snippets/cover.html' %}
+            <h3>{% if book.here %}<a href="{{ book.here.get_absolute_url }}">{{ book.title }}</a>{% else %}{{ book.title }}{% endif %}</h3>
+            <p>{{ book.author|default:"Unknown author" }}{% if book.year %}, {{ book.year }}{% endif %}</p>
+            {% if book.here %}{% include 'snippets/booklist_form.html' with obj=book.here style="link-btn" %}
+            {% elif user.is_authenticated %}
+            <form method="POST" action="{% url 'books:find_save' %}">
+                {% csrf_token %}
+                <input type="hidden" name="work_key" value="{{ book.work_key }}">
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button class="link-btn" type="submit">Save to booklist<span class="sr-only">: {{ book.title }}</span></button>
+            </form>
+            {% else %}<a class="link-btn" href="{% url 'accounts:login' %}?next={{ request.get_full_path|urlencode }}">Log in to save</a>{% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+    <p class="soft found">Book details and covers come from <a href="https://openlibrary.org">Open Library</a>.</p>
+    {% elif query %}
+    <div class="empty"><h2>No match for "{{ query }}"</h2><p>Check the spelling, or try only the author's last name. If the catalogue does not have it, you can add it yourself.</p><a class="btn" href="{% url 'books:create' %}">Add it yourself</a></div>
+    {% endif %}
+</div>
+{% endblock %}

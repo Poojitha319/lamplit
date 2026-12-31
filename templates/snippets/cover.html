@@ -1,0 +1,4 @@
+<div class="cover cloth-{{ book.cloth }}{% if book.id in saved_book_ids %} saved{% endif %}">
+    {% if book.cover_url %}<img src="{{ book.cover_url }}" alt="Cover of {{ book.title }}" loading="lazy">
+    {% else %}<div class="cover-type" aria-hidden="true"><b>{{ book.title }}</b><span>{{ book.author|default:"" }}</span></div>{% endif %}
+</div>

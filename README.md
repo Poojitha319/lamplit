@@ -1,262 +1,92 @@
-# Intelligent Book Recommendation Engine
-**Production-Ready Django Backend with Machine Learning Integration**
+# Lamplit
 
-A sophisticated full-stack book recommendation platform showcasing **backend expertise in ML pipeline integration, scalable Django architecture, and sophisticated recommendation algorithms**. This project demonstrates the ability to architect, build, and deploy intelligent systems that combine Django's robustness with machine learning capabilities.
+**Find your next book, save it for tonight, and see what other readers thought of it.**
 
-> **Key Showcase:** Multi-app Django architecture + Collaborative filtering/ML recommendation logic + REST API design + Database optimization
+I love reading, but I kept running into the same problem: I couldn't find my next book. I started this project to solve that, left it unfinished, and came back to complete it.
 
-## Table of Contents
+## What it does
 
-- What This Demonstrates
-- Technical Features
-- Quick Start
-- Project Structure
-- System Architecture
-  - System Overview
-  - Recommendation Pipeline
-  - Data Models
-- Testing
-- Architecture & Design Patterns
-- Contributing
-- License
+- **Find books:** search Open Library's catalogue by title or author, or browse the best rated books in a genre, then save one in a click
+- **Your own additions:** add, edit and delete books the catalogue does not have
+- **Ratings and reviews:** rate from 1 to 5 stars, with one editable review per book
+- **Booklist:** save books you like
+- **Recommendations:** books that share genres with the ones you like
+- **Shelf search:** books, readers, news and events already in the app
+- **REST API:** books, booklist and recommendations, with token login
 
-## What This Demonstrates
+## Run it locally
 
-A **production-grade recommendation system** combining multiple technical competencies:
+Needs Python 3.9 to 3.12.
 
-| Component | Technology | Highlights |
-|-----------|-----------|------------|
-| **Backend** | Django, Python | Multi-app architecture, middleware expertise, ORM optimization |
-| **ML/Algorithms** | Scikit-learn, Collaborative Filtering | Ranking algorithms, feature engineering, model persistence |
-| **Data Layer** | PostgreSQL/SQLite | Query optimization, relationship modeling, data integrity |
-| **API** | REST endpoints | Clean API design, serialization, versioning considerations |
-| **Infrastructure** | WSGI/ASGI, Static files | Production deployment patterns, S3 integration, media handling |
-
-**Technical Approach:** Separated ML training from inference, reproducible pipelines, scalable async-ready architecture
-
-## Technical Features
-
-- **User Authentication & Authorization** — Secure account management with Django's battle-tested auth system
-- **Advanced Recommendation Engine** — ML-driven personalization with cold-start handling
-- **RESTful API** — Versioned endpoints with proper HTTP semantics
-- **Multi-app Modular Architecture** — Scalable structure supporting team collaboration
-- **Full-text Search & Filtering** — Optimized queries for large datasets
-- **Production-Ready** — Includes testing, logging, and deployment patterns
-- **ML Pipeline Integration** — Model versioning, offline training, real-time inference
-
-## Quick Start (Windows PowerShell)
-
-Open PowerShell in the repository root (where `manage.py` is located) and run:
-
-```powershell
-# Create and activate a virtual environment
-python -m venv .venv; .\.venv\Scripts\Activate.ps1
-
-# Install dependencies
+```bash
+python3 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-
-# Apply migrations
 python manage.py migrate
-
-# (Optional) Create a superuser
-python manage.py createsuperuser
-
-# Collect static files (if needed)
-python manage.py collectstatic --noinput
-
-# Run the development server
+python manage.py seed_demo         # optional: sample books and two demo accounts
 python manage.py runserver
 ```
 
-Open http://127.0.0.1:8000/ in your browser.
+Open http://127.0.0.1:8000. `seed_demo` prints a login you can use.
 
-Notes:
-- The project expects a `media/` directory for uploaded files and `static/` for static assets (already present in the repo).
-- If you plan to run long-running training jobs, consider isolating them into separate scripts or a background worker.
+Run the tests with `python manage.py test`.
 
-## Project Structure
+## How recommendations work
 
-```
-├── manage.py                 # Django CLI
-├── djBooks/                  # Core configuration
-│   ├── settings.py          # Settings (environment-aware)
-│   ├── wsgi.py              # Production server entry
-│   └── asgi.py              # Async server entry
-├── accounts/                # Authentication module
-│   ├── models.py            # User profile, permissions
-│   ├── views.py             # Auth endpoints
-│   └── serializers.py       # API serialization
-├── books/                   # Core recommendation engine
-│   ├── models.py            # Book, Review, Rating models
-│   ├── views.py             # Book list, detail, recommendation views
-│   ├── utils.py             # ML/recommendation logic
-│   └── api/                 # REST API endpoints
-├── recommender/             # ML service layer (extensible)
-├── pages/, searchs/         # Supporting apps
-├── templates/, static/      # Frontend assets
-└── requirements.txt         # Python dependencies (pinned versions)
-```
+They follow simple rules, not machine learning, so every result can be explained:
 
-## System Architecture
+1. Collect the genres of books in your booklist, plus books you rated 4 or 5.
+2. Rank other books by how many of those genres they share, then by average rating.
+3. Leave out books you added, saved or already rated.
 
-Below are architectural diagrams illustrating the system design, ML recommendation pipeline, and data model relationships:
+Visitors see the highest rated books first. The code is in [`books/recommendations.py`](books/recommendations.py).
 
-### System Overview
+## API
 
-```mermaid
-flowchart LR
-    subgraph User
-        U[User Browser]
-    end
-    subgraph WebApp[Django Web App]
-        W1[Frontend: Templates & Static]
-        W2[Views & REST Endpoints]
-        W3[Recommender Service]
-    end
-    subgraph DB[Database]
-        DB1[(PostgreSQL/SQLite)]
-    end
-    U -->|HTTP| W1
-    W1 --> W2
-    W2 -->|reads/writes| DB1
-    W2 --> W3
-    W3 -->|queries| DB1
-    W3 -->|returns recommendations| W2
-    W2 -->|render/API response| U
+| Request | What it does | Login |
+|---|---|---|
+| `POST /api/token/` | Get a token, using your email as `username` | No |
+| `GET /api/books/?q=dune` | List or search books | No |
+| `POST /api/books/` | Add a book | Yes |
+| `GET /api/books/<slug>/` | One book | No |
+| `PATCH` or `DELETE /api/books/<slug>/` | Change or delete your own book | Owner |
+| `GET /api/booklist/` | Your saved books | Yes |
+| `GET /api/recommendations/` | Recommended books | Optional |
 
-    classDef db fill:#f9f,stroke:#333,stroke-width:1px
-    class DB1 db
-```
+Send the token as `Authorization: Token <token>`. Changing or resetting your password cancels it.
 
-### Recommendation Pipeline (Sequence Diagram)
+## Settings
 
-```mermaid
-sequenceDiagram
-    participant Browser as User
-    participant Web as DjangoApp
-    participant Reco as Recommender
-    participant DB as Database
+| Variable | Default | Meaning |
+|---|---|---|
+| `DJANGO_DEBUG` | `1` | Set to `0` in production |
+| `DJANGO_SECRET_KEY` | none | Required when debug is off |
+| `DJANGO_ALLOWED_HOSTS` | none | Comma-separated host names |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | none | For example `https://books.example.com` |
+| `DJANGO_CORS_ORIGINS` | none | Other sites allowed to call the API |
+| `DATABASE_URL` | SQLite file | For example a Postgres URL |
+| `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | none | Gmail login. Without it, emails are printed in the terminal |
 
-    Browser->>Web: GET /books/recommendations/
-    Web->>Reco: request_recommendations(user_id)
-    Reco->>DB: fetch(user_ratings, item_features)
-    DB-->>Reco: returns data
-    Reco->>Reco: compute_top_n(user_id)
-    Reco-->>Web: top_n_books
-    Web-->>Browser: render recommendations
-```
+## What changed in this version
 
-### Data Models (ER / Class Diagram)
+- Added the "Find books" page, using the free [Open Library](https://openlibrary.org) catalogue
+- Fixed crashes when saving a review or updating a booklist
+- Only the person who added a book can edit it, and deleting needs a confirmed form
+- Books and reviews always belong to the logged-in user
+- Password reset emails are sent, and weak passwords are rejected
+- Email addresses are no longer shown to other users
+- Rewrote the recommendations and the REST API
+- Redesigned every page, without Bootstrap, jQuery or Facebook scripts
+- Added tests and settings through environment variables
 
-```mermaid
-erDiagram
-    USERS {
-        integer id PK
-        string username
-        string email
-    }
-    BOOKS {
-        integer id PK
-        string title
-        string author
-        date published_date
-    }
-    REVIEWS {
-        integer id PK
-        integer user_id FK
-        integer book_id FK
-        integer rating
-        text review_text
-        datetime created_at
-    }
-    USERS ||--o{ REVIEWS : writes
-    BOOKS ||--o{ REVIEWS : "has"
-    USERS ||--o{ BOOKS : "favorites/booklist"
-```
+## Known limits
 
-And a compact class-style diagram to visualize relationships between the main Django models:
+- Uploaded covers are stored on the server's disk. Production needs separate media storage.
+- Finding new books needs Open Library to be online. Only the search words are sent to it. Results are cached for an hour.
+- Genre pages list books available in English. Title and author search covers every language.
+- Fonts load from Google Fonts, and catalogue covers from Open Library.
+- The news and events page is managed from the admin.
 
-```mermaid
-classDiagram
-    class User{
-      +id
-      +username
-      +email
-    }
-    class Book{
-      +id
-      +title
-      +author
-    }
-    class Review{
-      +id
-      +rating
-      +review_text
-    }
-    User "1" -- "0..*" Review : writes
-    Book "1" -- "0..*" Review : has
-    User "1" -- "0..*" Book : maintains
-```
+## License
 
-If you extend the recommender to use a separate microservice (e.g., FastAPI, Flask), update the system overview to show the service and a message/broker or REST link.
-
-## Testing & Quality
-
-Run the Django test suite:
-
-```powershell
-python manage.py test
-```
-
-**Testing Strategy:**
-- Unit tests for ML feature extraction and ranking algorithms
-- Integration tests verifying API responses and recommendation accuracy
-- Database query optimization tests
-- Mock external service calls for reproducibility
-
-## Architecture & Design Patterns
-
-**Separation of Concerns:**
-- ML training decoupled from request-time inference (background tasks ready)
-- Models persisted and versioned in `models/` directory
-- Async-ready design for background job processing
-
-**Production Optimization:**
-- Static files CDN-ready (CloudFront/CloudFlare compatible)
-- Media storage backends abstracted (S3, Azure Blob, GCS)
-- Database connection pooling and query optimization
-- ASGI support for concurrent request handling
-
-**Code Organization:**
-- Modular `recommender/` service layer for algorithm independence
-- Clear separation: Django views → recommendation service → ML models
-- Testable interfaces and dependency injection patterns
-- Error handling and logging for production observability
-
-## Contributing
-
-Contributions are welcome! The project follows professional software engineering practices:
-
-1. **Fork & Branch** — Create a feature branch: `git checkout -b feat/your-feature`
-2. **Develop** — Add tests before implementation (TDD approach)
-3. **Test** — Ensure all tests pass: `python manage.py test`
-4. **Document** — Update docstrings and architecture notes
-5. **Submit PR** — Include a detailed description of changes and reasoning
-
-**Code Standards:**
-- Follow PEP 8 style guide
-- Write testable, modular code
-- Focus on small, reviewable pull requests
-- Include docstrings for public APIs
-
-## Next Steps for Enhancement
-
-This project can be extended with:
-- **Real-time recommendations** using Celery + Redis
-- **Advanced ML** (matrix factorization, deep learning with TensorFlow)
-- **Microservice deployment** using Docker + Kubernetes
-- **Analytics dashboard** for monitoring recommendation quality
-- **A/B testing framework** for algorithm comparison
-
-
-
+Made by [Poojitha](https://github.com/Poojitha319). Released under the [MIT License](LICENSE).

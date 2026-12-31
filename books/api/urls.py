@@ -1,32 +1,12 @@
-from django.conf.urls import url
+from django.urls import path
 
-from .views import BookRUDView, BookListView, UserBookList, RecomendBookList
+from .views import BookDetailView, BookListView, MyBooklistView, RecommendationView
 
-app_name = 'api-books'
+app_name = "api-books"
 
 urlpatterns = [
-    url(r'^$', BookListView.as_view(), name='books'),
-    url(r'(?P<slug>[\w-]+)/detail/$', BookRUDView.as_view(), name='book-rud'),
-    url(r'^user-book-list/$', UserBookList.as_view(), name='user-book-list'),
-    url(r'^recommendation/$', RecomendBookList.as_view(), name='recommend'),
+    path("books/", BookListView.as_view(), name="book-list"),
+    path("books/<slug:slug>/", BookDetailView.as_view(), name="book-detail"),
+    path("booklist/", MyBooklistView.as_view(), name="booklist"),
+    path("recommendations/", RecommendationView.as_view(), name="recommendations"),
 ]
-
-
-
-
-# from django.urls import path
-# from rest_framework import routers
-# from django.conf.urls import include
-
-# router = routers.DefaultRouter()
-
-# from .views import MovieViewSet, RatingViewSet, UserViewSet #8 15userviewset
-# router.register('movies', MovieViewSet) #8
-# router.register('ratings', RatingViewSet) #8
-# router.register('users', UserViewSet) #15 for register and login
-
-# app_name = 'api-books'
-
-# urlpatterns = [
-#     path('', include(router.urls)),
-# ]

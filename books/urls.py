@@ -5,10 +5,12 @@ from .views import (
     BookDetailView,
     BookUpdateView,
     delete_book,
+    find_books,
+    save_found_book,
     user_booklist,
     user_booklist_update,
     BookCreateView,
-    ReviewCreateView,
+    review_create,
     review_update_view,
 )
 
@@ -16,8 +18,10 @@ app_name = "books"
 
 urlpatterns = [
     path("", BookListView.as_view(), name="books"),
+    path("find/", find_books, name="find"),
+    path("find/save/", save_found_book, name="find_save"),
     path("create/", BookCreateView.as_view(), name="create"),
-    path("review-create/", ReviewCreateView.as_view(), name="review_create"),
+    path("review-create/", review_create, name="review_create"),
     path("<slug>/review-update/", review_update_view, name="review_update"),
     path(
         "recommendations/",

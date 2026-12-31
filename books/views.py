@@ -1,14 +1,15 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import generic
 from django.views.decorators.http import require_POST
 
+from . import catalogue
 from .forms import BookForm, ReviewForm
-from .models import Book, Booklist, Review
+from .models import Book, Booklist, Genres, Review
 
 
 def redirect_back(request, fallback):
@@ -35,7 +36,7 @@ class BookDetailView(generic.DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         book, user = self.object, self.request.user
-        context["is_owner"] = book.is_owner(user)
+        context["is_owner"] = self.object.can_be_changed_by(self.request.user)
         context["reviews"] = book.book_review.select_related("user").order_by("-timestamp")
         context["related_books"] = (
             Book.objects.filter(user=book.user)
@@ -63,15 +64,67 @@ class BookUpdateView(LoginRequiredMixin, generic.UpdateView):
     template_name = "books/book_form.html"
 
     def get_queryset(self):
-        return Book.objects.filter(user=self.request.user)
+        return Book.objects.filter(user=self.request.user, work_key=None)
 
 
 @login_required
 @require_POST
 def delete_book(request, slug):
-    get_object_or_404(Book, slug=slug, user=request.user).delete()
+    get_object_or_404(Book, slug=slug, user=request.user, work_key=None).delete()
     messages.success(request, "Book deleted.")
     return redirect("accounts:user_profile")
+
+
+def find_books(request):
+    """Search Open Library, or browse its best rated books in one genre."""
+    query = request.GET.get("q", "").strip()
+    choice = request.GET.get("genre", "")
+    results, failed = [], False
+    try:
+        if query:
+            results = catalogue.search(query)
+        elif choice in catalogue.CHOICES:
+            results = catalogue.browse(choice)
+    except catalogue.CatalogueError:
+        failed = True
+    here = {
+        book.work_key: book
+        for book in Book.objects.filter(work_key__in=[b["work_key"] for b in results])
+    }
+    return render(request, "books/find.html", {
+        "query": query,
+        "choice": "" if query else choice,
+        "choices": catalogue.CHOICES,
+        "results": [{**book, "here": here.get(book["work_key"])} for book in results],
+        "failed": failed,
+    })
+
+
+@login_required
+@require_POST
+def save_found_book(request):
+    """Put a catalogue book on the shared shelf, if it is new, and in the user's booklist."""
+    work_key = request.POST.get("work_key", "")
+    book = Book.objects.filter(work_key=work_key).first() if work_key else None
+    if book is None:
+        try:
+            found = catalogue.get(work_key)
+        except catalogue.CatalogueError:
+            messages.error(request, "Open Library is not answering, so the book was not saved. Try again soon.")
+            return redirect_back(request, "books:find")
+        if found is None:
+            raise Http404
+        book, created = Book.objects.get_or_create(work_key=found["work_key"], defaults={
+            "title": found["title"],
+            "author": found["author"],
+            "cover_id": found["cover_id"],
+            "user": request.user,
+        })
+        if created:
+            book.genres.set(Genres.objects.filter(genres__in=found["genres"]))
+    Booklist.objects.for_user(request.user).books.add(book)
+    messages.success(request, "Saved to your booklist.")
+    return redirect(book)
 
 
 @login_required

@@ -1,9 +1,9 @@
 {% extends 'base.html' %}
-{% block title %}For you | Fidele{% endblock %}
+{% block title %}For you | Lamplit{% endblock %}
 {% block content %}
 <div class="page">
     <div class="page-head"><div><h1>For you</h1><p>{% if user.is_authenticated %}Books that share genres with the ones you save or rate 4 stars and up.{% else %}The highest rated books. Log in to get picks based on your own taste.{% endif %}</p></div></div>
     {% if sorted_recomended_books %}{% include 'snippets/book_grid.html' with books=sorted_recomended_books %}
-    {% else %}<div class="empty"><h2>Nothing new to suggest</h2><p>You have saved, rated or added every book here.</p><a class="btn" href="{% url 'books:books' %}">See all books</a></div>{% endif %}
+    {% else %}<div class="empty"><h2>Nothing new to suggest</h2><p>You have saved, rated or added every book here.</p><a class="btn" href="{% url 'books:find' %}">Find a new one</a></div>{% endif %}
 </div>
 {% endblock %}

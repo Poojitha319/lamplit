@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% load class_name %}
-{% block title %}Search: {{ query }} | Fidele{% endblock %}
+{% block title %}Search: {{ query }} | Lamplit{% endblock %}
 {% block content %}
 <div class="page">
     <div class="page-head"><div><h1>{% if query %}{{ count }} result{{ count|pluralize }} for "{{ query }}"{% else %}Search{% endif %}</h1></div></div>
@@ -22,6 +22,6 @@
         <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
         {% if page_obj.has_next %}<a href="?q={{ query|urlencode }}&amp;page={{ page_obj.next_page_number }}">Next</a>{% endif %}
     </nav>{% endif %}
-    {% else %}<div class="empty"><p>Try a book title, an author, or a reader's name.</p><a class="btn" href="{% url 'books:books' %}">See all books</a></div>{% endif %}
+    {% else %}<div class="empty"><p>It is not on this shelf yet, but the full catalogue may have it.</p><a class="btn" href="{% url 'books:find' %}{% if query %}?q={{ query|urlencode }}{% endif %}">Look in the catalogue</a></div>{% endif %}
 </div>
 {% endblock %}

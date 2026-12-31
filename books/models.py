@@ -20,6 +20,11 @@ CLOTH = {
 GENRE_CLOTH = {genre: colour for colour, genres in CLOTH.items() for genre in genres}
 
 
+def cover_image_url(cover_id):
+    """A cover picture hosted by Open Library."""
+    return "https://covers.openlibrary.org/b/id/{}-M.jpg".format(cover_id) if cover_id else ""
+
+
 class Genres(models.Model):
     genres = models.CharField(max_length=120)
 
@@ -49,6 +54,9 @@ class Book(models.Model):
     summary = models.TextField(blank=True, null=True)
     genres = models.ManyToManyField(Genres, blank=True)
     cover_page = models.ImageField(upload_to='cover_pages/%Y/%m/%d', default='default_book_cover.png')
+    # Set when the book was found in Open Library
+    work_key = models.CharField(max_length=40, unique=True, null=True, blank=True, editable=False)
+    cover_id = models.PositiveIntegerField(null=True, blank=True, editable=False)
     timestamp = models.DateTimeField(auto_now_add=True)
     ratings = GenericRelation(Rating, related_query_name='books')
 
@@ -69,10 +77,16 @@ class Book(models.Model):
         ratings = list(self.ratings.all())  # uses prefetched ratings when available
         return ratings[0].average if ratings else 0
 
+    def can_be_changed_by(self, user):
+        """Catalogue books are shared by every reader, so nobody can edit or delete them."""
+        return self.user_id == user.pk and not self.work_key
+
     @property
-    def has_cover(self):
-        """False when the book still has the shared placeholder image."""
-        return bool(self.cover_page) and self.cover_page.name != "default_book_cover.png"
+    def cover_url(self):
+        """An uploaded cover, or the catalogue's. Empty means we draw one from the title."""
+        if self.cover_page and self.cover_page.name != "default_book_cover.png":
+            return self.cover_page.url
+        return cover_image_url(self.cover_id)
 
     @property
     def cloth(self):

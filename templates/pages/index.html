@@ -1,14 +1,14 @@
 {% extends 'base.html' %}
-{% block title %}Fidele: stay up late with a book someone loved{% endblock %}
+{% block title %}Lamplit: stay up late with a book someone loved{% endblock %}
 {% block content %}
 <section class="front">
         <div class="glass">
             <h1>Stay up late with a book someone loved</h1>
             <p>Every book here was put on the shelf by a reader. Pull one out, see what they thought, and save it for tonight.</p>
             <div class="actions">
-                {% if user.is_authenticated %}<a class="btn" href="{% url 'books:create' %}">Add a book</a>
-                {% else %}<a class="btn" href="{% url 'accounts:create_account' %}">Create account</a>{% endif %}
-                <a class="btn btn-plain" href="{% url 'books:books' %}">See all books</a>
+                <a class="btn" href="{% url 'books:find' %}">Find a book</a>
+                {% if not user.is_authenticated %}<a class="btn btn-plain" href="{% url 'accounts:create_account' %}">Create account</a>
+                {% else %}<a class="btn btn-plain" href="{% url 'books:user_booklist' %}">My booklist</a>{% endif %}
             </div>
         </div>
         <ul class="shelf" aria-label="Books on the shelf">
@@ -30,7 +30,7 @@
         {% include 'snippets/book_grid.html' with books=sorted_recomended_books|slice:":5" %}
     </section>
     {% else %}
-    <div class="empty"><h2>The shelf is empty</h2><p>Add the first book and other readers will find it here.</p><a class="btn" href="{% url 'books:create' %}">Add a book</a></div>
+    <div class="empty"><h2>The shelf is empty</h2><p>Find a book you love and be the first to put it here.</p><a class="btn" href="{% url 'books:find' %}">Find a book</a></div>
     {% endif %}
     {% if latest_reviews %}
     <section class="section">

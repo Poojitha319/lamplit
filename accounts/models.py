@@ -4,6 +4,8 @@ from django.urls import reverse
 from django.db.models import Q
 from django.contrib.auth.models import (BaseUserManager, AbstractBaseUser, AbstractUser)
 
+from rest_framework.authtoken.models import Token
+
 
 class UserManager(BaseUserManager):
     def create_user(self, email, password=None,**extra_fields):
@@ -48,6 +50,14 @@ class User(AbstractBaseUser):
 
     def __str__(self):
         return self.email
+
+    def save(self, *args, **kwargs):
+        # set_password() leaves the new password here until the user is saved.
+        password_changed = self._password is not None and self.pk is not None
+        super().save(*args, **kwargs)
+        if password_changed:
+            # An API token must not outlive the password it was issued for.
+            Token.objects.filter(user=self).delete()
 
     @property
     def get_full_name(self):

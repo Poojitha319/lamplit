@@ -1,4 +1,4 @@
-/* Fidele: a glass-fronted bookcase at night.
+/* Lamplit: a glass-fronted bookcase at night.
    The wall of books sits behind everything. Every panel is a frosted glass door. */
 :root {
   --ink: #26150c;
@@ -148,6 +148,14 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .books p { font-size: .97rem; color: var(--soft); line-height: 1.45; }
 .score { font-family: var(--display); font-weight: 600; color: var(--paper); }
 .score::before { content: ""; display: inline-block; width: .95em; height: .95em; margin-right: .3em; vertical-align: -.08em; background: var(--brass); clip-path: var(--star-shape); }
+
+/* Find books */
+.find { display: flex; gap: .75rem; max-width: 40rem; }
+.choices { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.4rem; font-family: var(--display); }
+.choices a { display: block; padding: .45rem .95rem; border: 1px solid var(--edge); border-radius: 99px; background: rgb(255 240 214 / .08); color: var(--paper); font-weight: 550; text-decoration: none; }
+.choices a:hover { background: rgb(255 240 214 / .2); }
+.choices a[aria-current] { background: var(--brass); border-color: var(--brass); color: var(--ink); }
+.found { margin: 2.75rem 0 1.5rem; }
 
 /* Star rating */
 :root { --star-shape: polygon(50% 2%, 64% 34%, 98% 37%, 72% 60%, 80% 95%, 50% 76%, 20% 95%, 28% 60%, 2% 37%, 36% 34%); }

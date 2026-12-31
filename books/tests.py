@@ -4,6 +4,7 @@ from django.contrib.auth import get_user_model
 from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
+from rest_framework.authtoken.models import Token
 from star_ratings.models import Rating
 
 from .models import Book, Booklist, Genres, Review
@@ -196,6 +197,32 @@ class AccountTests(BaseCase):
         self.assertEqual(done.status_code, 200)
         self.assertTrue(self.client.login(username="asha@example.com", password=new))
         self.assertContains(self.client.get(link, follow=True), "expired")
+
+    def test_changing_or_resetting_a_password_revokes_the_api_token(self):
+        new = "another-long-passphrase-77"
+        Token.objects.create(user=self.asha)
+        Token.objects.create(user=self.ravi)
+        self.client.force_login(self.asha)
+        self.client.post(reverse("accounts:change_password"), {
+            "old_password": PASSWORD, "new_password1": new, "new_password2": new})
+        self.assertFalse(Token.objects.filter(user=self.asha).exists())
+        self.assertTrue(Token.objects.filter(user=self.ravi).exists())
+
+        Token.objects.create(user=self.asha)
+        self.client.logout()
+        self.client.post(reverse("password_reset"), {"email": "asha@example.com"})
+        link = re.search(r"/password-reset-confirm/\S+", mail.outbox[0].body).group()
+        page = self.client.get(link, follow=True)
+        self.client.post(page.request["PATH_INFO"], {"new_password1": PASSWORD, "new_password2": PASSWORD})
+        self.assertFalse(Token.objects.filter(user=self.asha).exists())
+
+    def test_logging_in_or_editing_a_profile_keeps_the_api_token(self):
+        Token.objects.create(user=self.asha)
+        self.client.post(reverse("accounts:login"), {"username": "asha@example.com", "password": PASSWORD})
+        self.client.post(reverse("accounts:update_account"), {"email": "asha@example.com", "name": "Asha K"})
+        self.asha.refresh_from_db()
+        self.assertEqual(self.asha.name, "Asha K")
+        self.assertTrue(Token.objects.filter(user=self.asha).exists())
 
     def test_password_is_hidden_while_typing(self):
         page = self.client.get(reverse("accounts:create_account"))

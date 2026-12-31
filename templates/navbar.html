@@ -1,23 +1,24 @@
 {% with path=request.path %}
 <header class="site-head glass">
     <div class="bar">
-        <a class="brand" href="{% url 'pages:home' %}">Fidele</a>
+        <a class="brand" href="{% url 'pages:home' %}">Lamplit</a>
         <button class="link-btn menu-btn" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
         <nav class="menu" id="menu" aria-label="Main">
-            {% url 'books:books' as books_url %}{% url 'books:recommendation' as picks_url %}{% url 'books:user_booklist' as list_url %}
+            {% url 'books:find' as find_url %}{% url 'books:books' as books_url %}{% url 'books:recommendation' as picks_url %}{% url 'books:user_booklist' as list_url %}
+            <a href="{{ find_url }}"{% if path == find_url %} aria-current="page"{% endif %}>Find books</a>
             <a href="{{ books_url }}"{% if path == books_url %} aria-current="page"{% endif %}>All books</a>
             <a href="{{ picks_url }}"{% if path == picks_url %} aria-current="page"{% endif %}>For you</a>
             {% if user.is_authenticated %}<a href="{{ list_url }}"{% if path == list_url %} aria-current="page"{% endif %}>My booklist</a>{% endif %}
             <form class="search" action="{% url 'searchs:query' %}" role="search">
-                <label class="sr-only" for="nav-search">Search books and readers</label>
-                <input id="nav-search" type="search" name="q" value="{{ request.GET.q }}" placeholder="Search books and readers" required>
+                <label class="sr-only" for="nav-search">Search books and readers on this shelf</label>
+                <input id="nav-search" type="search" name="q" value="{{ request.GET.q }}" placeholder="Search this shelf" required>
             </form>
             {% if user.is_authenticated %}
-            <a href="{% url 'books:create' %}">Add a book</a>
             <details class="account">
                 <summary><img class="avatar" src="{{ user.avatar_url }}" alt="">{{ user.get_full_name|truncatechars:14 }}</summary>
                 <ul>
                     <li><a href="{% url 'accounts:user_profile' %}">Profile</a></li>
+                    <li><a href="{% url 'books:create' %}">Add a book yourself</a></li>
                     <li><a href="{% url 'accounts:update_account' %}">Settings</a></li>
                     <li><a href="{% url 'accounts:change_password' %}">Change password</a></li>
                     <li><a href="{% url 'accounts:logout' %}">Log out</a></li>

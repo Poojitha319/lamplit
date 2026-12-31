@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}{{ object.get_full_name }} | Fidele{% endblock %}
+{% block title %}{{ object.get_full_name }} | Lamplit{% endblock %}
 {% block content %}
 <div class="page">
     <div class="page-head"><div class="reader"><img class="avatar" src="{{ object.avatar_url }}" alt=""><div><h1>The library of {{ object.get_full_name }}</h1>{% if object.location %}<p>{{ object.location }}</p>{% endif %}</div></div></div>

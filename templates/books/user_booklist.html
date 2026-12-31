@@ -1,9 +1,9 @@
 {% extends 'base.html' %}
-{% block title %}My booklist | Fidele{% endblock %}
+{% block title %}My booklist | Lamplit{% endblock %}
 {% block content %}
 <div class="page">
     <div class="page-head"><div><h1>My booklist</h1></div></div>
     {% if booklist.books.all %}{% include 'snippets/book_grid.html' with books=booklist.books.all %}
-    {% else %}<div class="empty"><h2>No saved books yet</h2><p>Choose "Save to booklist" on any book to keep it here.</p><a class="btn" href="{% url 'books:books' %}">See all books</a></div>{% endif %}
+    {% else %}<div class="empty"><h2>No saved books yet</h2><p>Choose "Save to booklist" on any book to keep it here.</p><a class="btn" href="{% url 'books:find' %}">Find a book</a></div>{% endif %}
 </div>
 {% endblock %}

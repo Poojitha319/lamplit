@@ -1,30 +1,33 @@
 from django import forms
-from django.contrib.auth.forms import PasswordResetForm
+from django.contrib.auth.password_validation import validate_password
 
 from .models import User
-
-
-class EmailValidationOnForgotPassword(PasswordResetForm):
-    def clean_email(self):
-        email = self.cleaned_data['email']
-        if not User.objects.filter(email__iexact=email, is_active=True).exists():
-            msg = "This is not the email you registered. Try another one!"
-            self.add_error('email', msg)
-            return email
 
 
 class UserCreateForm(forms.ModelForm):
     
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['email'].widget.attrs.update({'type': 'email', 'class': 'form-control'})
-        self.fields['password'].widget.attrs.update({'type': 'password', 'class': 'form-control'})
+        self.fields['email'].widget.attrs.update({'autocomplete': 'email'})
 
     class Meta:
         model = User
         fields = [
             'email', 'password'
         ]
+        widgets = {'password': forms.PasswordInput(attrs={'autocomplete': 'new-password'})}
+
+    def clean_password(self):
+        password = self.cleaned_data['password']
+        validate_password(password)
+        return password
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.set_password(self.cleaned_data['password'])
+        if commit:
+            user.save()
+        return user
 
 
 class UserUpdateForm(forms.ModelForm):

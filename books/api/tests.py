@@ -1,130 +1,48 @@
-from rest_framework import status
-from rest_framework.test import APITestCase
+from django.urls import reverse
+from rest_framework.test import APIClient
 
-from rest_framework_jwt.settings import api_settings
-
-payload_handler = api_settings.JWT_PAYLOAD_HANDLER
-encode_handler = api_settings.JWT_ENCODE_HANDLER
-
-# from django.urls import reverse as api_reverse
-from rest_framework.reverse import reverse as api_reverse
-from django.contrib.auth import get_user_model
-
-from postings.models import BlogPost
-User = get_user_model()
+from books.models import Book, Booklist
+from books.tests import PASSWORD, BaseCase
 
 
-class BlogPostAPITestCase(APITestCase):
-	def setUp(self):
-		user = User(username='testuser', email='test@test.com')
-		user.set_password("testing321")
-		# user.password = "testing321"
-		user.is_superuser = True
-		user.save()
-		blog_post = BlogPost.objects.create(
-			user=user,
-			title="New title",
-			content="some_random_content"
-		)
+class ApiTests(BaseCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.detail = reverse("api-books:book-detail", args=[self.dragons.slug])
 
-	def test_single_user(self):
-		user_count = User.objects.count()
-		self.assertEqual(user_count, 1)
+    def log_in(self, email):
+        response = self.client.post(reverse("api-token"), {"username": email, "password": PASSWORD})
+        self.client.credentials(HTTP_AUTHORIZATION="Token " + response.data["token"])
 
-	def test_single_post(self):
-		post_count = BlogPost.objects.count()
-		self.assertEqual(post_count, 1)
+    def test_anyone_can_list_and_search(self):
+        url = reverse("api-books:book-list")
+        self.assertEqual(self.client.get(url).data["count"], 3)
+        self.assertEqual(self.client.get(url, {"q": "dragon"}).data["count"], 1)
 
-	def test_get_list(self):
-		data = {}
-		url = api_reverse("api-postings:post-listcreate")
-		response = self.client.get(url, data, format='json')
-		self.assertEqual(response.status_code, status.HTTP_200_OK)
-		# print(response.data)
+    def test_no_private_user_data_is_exposed(self):
+        body = self.client.get(self.detail).content.decode()
+        self.assertNotIn("asha@example.com", body)
+        self.assertNotIn("password", body)
 
-	def test_post_item(self):
-		data = {"title": "some random title", "content": "some more content"}
-		url = api_reverse("api-postings:post-listcreate")
-		response = self.client.post(url, data, format='json')
-		self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+    def test_create_needs_a_token_and_sets_the_owner(self):
+        url, data = reverse("api-books:book-list"), {"title": "From API", "genres": ["Fantasy"]}
+        self.assertEqual(self.client.post(url, data, format="json").status_code, 401)
+        self.log_in("ravi@example.com")
+        self.assertEqual(self.client.post(url, data, format="json").status_code, 201)
+        self.assertEqual(Book.objects.get(title="From API").user, self.ravi)
 
-	def test_get_item(self):
-		item = BlogPost.objects.first()
-		data = {}
-		url = item.get_api_url()
-		response = self.client.get(url, data, format='json')
-		self.assertEqual(response.status_code, status.HTTP_200_OK)
-		# print(response.data)
+    def test_only_the_owner_can_change_or_delete(self):
+        self.log_in("ravi@example.com")
+        self.assertEqual(self.client.patch(self.detail, {"title": "X"}).status_code, 403)
+        self.assertEqual(self.client.delete(self.detail).status_code, 403)
+        self.log_in("asha@example.com")
+        self.assertEqual(self.client.patch(self.detail, {"title": "X"}).status_code, 200)
 
-	def test_update_item(self):
-		item = BlogPost.objects.first()
-		url = item.get_api_url()
-		data = {"title": "some random title", "content": "some more content"}
-		response = self.client.post(url, data, format='json')
-		self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
-		response = self.client.put(url, data, format='json')
-		self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
-
-	def test_update_item_with_user(self):
-		item = BlogPost.objects.first()
-		# print(item.content)
-		url = item.get_api_url()
-		user_obj = User.objects.first()
-		data = {"title": "some random title", "content": "some more content", "user": user_obj.id}
-		payload = payload_handler(user_obj)
-		token_rsp = encode_handler(payload)
-		self.client.credentials(HTTP_AUTHORIZATION='JWT ' + token_rsp)
-		response = self.client.put(url, data, format='json')
-		self.assertEqual(response.status_code, status.HTTP_200_OK)
-		# print(response.data)
-
-	def test_post_item_with_user(self):
-		user_obj = User.objects.first()
-		payload = payload_handler(user_obj)
-		token_rsp = encode_handler(payload)
-		self.client.credentials(HTTP_AUTHORIZATION='JWT ' + token_rsp)
-		data = {"user": user_obj.id, "title": "some random title", "content": "some more content"}
-		url = api_reverse("api-postings:post-listcreate")
-		response = self.client.post(url, data, format='json')
-		self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-
-	def test_user_ownership(self):
-		owner = User.objects.create(username='testuser123')
-		blog_post = BlogPost.objects.create(
-			user=owner,
-			title="New title",
-			content="some_random_content"
-		)
-
-		user_obj = User.objects.first()
-		self.assertNotEqual(user_obj.username, owner.username)
-
-		payload = payload_handler(user_obj)
-		token_rsp = encode_handler(payload)
-		self.client.credentials(HTTP_AUTHORIZATION='JWT ' + token_rsp)
-		url = blog_post.get_api_url()
-		data = {"title": "some random title", "content": "some more content", "user": user_obj.id}
-		response = self.client.put(url, data, format='json')
-		self.assertEqual(response.status_code, status.HTTP_200_OK)
-
-	def test_user_login_update(self):
-		data = {
-			'username': 'testuser',
-			'password': 'testing321'
-		}
-		url = api_reverse("api-login")
-		response = self.client.post(url, data)
-		print(response.data)
-		self.assertEqual(response.status_code, status.HTTP_200_OK)
-		token = response.data.get("token")
-		if token is not None:
-			item = BlogPost.objects.first()
-			# print(item.content)
-			url = item.get_api_url()
-			user_obj = User.objects.get(username='testuser')
-			data = {"title": "some random title", "content": "some more content", "user": user_obj.id}
-			self.client.credentials(HTTP_AUTHORIZATION='JWT ' + token)
-			response = self.client.put(url, data, format='json')
-			self.assertEqual(response.status_code, status.HTTP_200_OK)
-			# print(response.data)
-
+    def test_booklist_and_recommendations(self):
+        self.assertEqual(self.client.get(reverse("api-books:booklist")).status_code, 401)
+        Booklist.objects.create(user=self.ravi).books.add(self.dragons)
+        self.log_in("ravi@example.com")
+        saved = self.client.get(reverse("api-books:booklist")).data["results"]
+        self.assertEqual([b["title"] for b in saved], ["Dragons"])
+        ideas = self.client.get(reverse("api-books:recommendations")).data
+        self.assertEqual(ideas[0]["title"], "Wizards")

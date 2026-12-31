@@ -1,40 +1,30 @@
-from django.shortcuts import render, redirect
-from django.views import generic
 from django.contrib import messages
+from django.urls import reverse_lazy
+from django.views import generic
 
+from books.models import Review
+
+from .forms import ContactForm
 from .models import Contact, NewsAndEvent
-from .forms import ContactForm, NewsAndEventForm
-
-# class HomeView(generic.TemplateView):
-#     template_name = 'pages/index.html'
 
 
-# def home_view(request):
-#     return render(request, 'pages/index.html', {})
+class HomeView(generic.TemplateView):
+    template_name = "pages/index.html"
+
+    def get_context_data(self, **kwargs):
+        reviews = Review.objects.select_related("user", "book").order_by("-timestamp")
+        return super().get_context_data(latest_reviews=reviews[:3], **kwargs)
 
 
 class ContactCreateView(generic.CreateView):
     model = Contact
     form_class = ContactForm
     template_name = "pages/contact.html"
+    success_url = reverse_lazy("pages:contact")
 
-    def get_context_data(self, **kwargs):
-        context = super(ContactCreateView, self).get_context_data(**kwargs)
-        if self.request == 'GET':
-            context['form'] = ContactForm()
-        else:
-            context['form'] = ContactForm(self.request.POST)
-        return context
-    
-    def form_valid(self, form, **kwargs):
-        context = self.get_context_data()
-        form = context['form']
-        if form.is_valid():
-            form.save()
-            messages.success(self.request, f'Thank you for the message! We will be in touch very soon.')
-            return redirect('pages:contact')
-
-        return super(ContactCreateView, self).form_invalid(form)
+    def form_valid(self, form):
+        messages.success(self.request, "Thank you for the message! We will be in touch very soon.")
+        return super().form_valid(form)
 
 
 class NewsAndEventList(generic.ListView):

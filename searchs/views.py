@@ -1,8 +1,6 @@
 from itertools import chain
 from django.views import generic
 
-from django.db.models import Q
-
 from accounts.models import User
 from pages.models import NewsAndEvent
 from books.models import Book
@@ -21,22 +19,14 @@ class SearchView(generic.ListView):
 
     def get_queryset(self):
         request = self.request
-        query = request.GET.get('q', None)
+        query = request.GET.get("q")
         
         if query is not None:
-            news_events_results  = NewsAndEvent.objects.search(query)
-            user_results      = User.objects.search(query)
-            book_results       = Book.objects.search(query)
-            
-            # combine querysets 
-            queryset_chain = chain(
-                    news_events_results,
-                    user_results,
-                    book_results
-            )        
-            qs = sorted(queryset_chain, 
-                        key=lambda instance: instance.pk, 
-                        reverse=True)
-            self.count = len(qs) # since qs is actually a list
+            qs = list(chain(
+                Book.objects.search(query).prefetch_related("genres"),
+                User.objects.search(query),
+                NewsAndEvent.objects.search(query),
+            ))
+            self.count = len(qs)
             return qs
         return NewsAndEvent.objects.none() # just an empty queryset as default

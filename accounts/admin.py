@@ -48,7 +48,7 @@ class UserAdmin(BaseUserAdmin):
     
     form = UserChangeForm
     add_form = UserCreationForm
-    list_display = ('email', 'password', 'name', 'location', 'is_active', 'is_admin')
+    list_display = ('email', 'name', 'location', 'is_active', 'is_admin')
     list_filter = ('is_admin',)
     fieldsets = (
         (None, {'fields': ('email', 'password')}),

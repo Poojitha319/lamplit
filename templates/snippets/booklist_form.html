@@ -1,12 +1,10 @@
-<form  id="booklist-form-id" class="booklist-form" action="{% url 'books:user_booklist_update' %}" method="POST" data-url="{% url 'books:user_booklist_update' %}">
-    <input type="hidden" name="book_id" id="id_book" value="{{ obj.id }}" {% if  product.is_digital %}data-is-digital="true"{% endif%}/>
-    {% if obj in book_list_obj.books.all %} <br>
-        <button type="submit" id="booklist-submit-btn-{{ forloop.counter }}" onclick="toggleText(this.id)" class="btn btn-sm btn-outline-danger">
-            Remove from my booklist
-        </button>
-    {% else %}
-        <button type="submit" id="booklist-submit-btn-{{ forloop.counter }}" onclick="toggleText(this.id)" class="btn btn-sm btn-outline-success">
-            Add to my booklist
-        </button>
-    {% endif %}
-</form><br>
+{% if user.is_authenticated %}
+<form class="booklist-form" action="{% url 'books:user_booklist_update' %}" method="POST">
+    {% csrf_token %}
+    <input type="hidden" name="book_id" value="{{ obj.id }}">
+    <input type="hidden" name="next" value="{{ request.path }}">
+    <button type="submit" class="{{ style }}{% if obj.id in saved_book_ids %} is-saved{% endif %}" aria-live="polite">{% if obj.id in saved_book_ids %}Remove from booklist{% else %}Save to booklist{% endif %}</button>
+</form>
+{% else %}
+<a class="{{ style }}" href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}">Log in to save</a>
+{% endif %}

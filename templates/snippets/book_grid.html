@@ -1,0 +1,11 @@
+<ul class="books">
+    {% for book in books %}
+    <li>
+        <a href="{{ book.get_absolute_url }}" tabindex="-1" aria-hidden="true">{% include 'snippets/cover.html' %}</a>
+        <h3><a href="{{ book.get_absolute_url }}">{{ book.title }}</a></h3>
+        {% if book.author %}<p>{{ book.author }}</p>{% endif %}
+        <p>{% if book.avg_rating %}<span class="score">{{ book.avg_rating|floatformat:"-1" }}<span class="sr-only"> out of 5</span></span>{% else %}Not rated yet{% endif %}</p>
+        {% if user.is_authenticated %}{% include 'snippets/booklist_form.html' with obj=book style="link-btn" %}{% endif %}
+    </li>
+    {% endfor %}
+</ul>

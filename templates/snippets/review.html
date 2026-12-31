@@ -1,0 +1,5 @@
+<figure class="review">
+    <img class="avatar" src="{{ review.user.avatar_url }}" alt="">
+    <blockquote>{{ review.review|linebreaksbr }}</blockquote>
+    <figcaption><a href="{{ review.user.get_absolute_url }}">{{ review.user.get_full_name }}</a>{% if show_book %} on <a href="{{ review.book.get_absolute_url }}">{{ review.book.title }}</a>{% endif %}, {{ review.timestamp|timesince }} ago</figcaption>
+</figure>

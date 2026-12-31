@@ -8,7 +8,7 @@ from .views import (
     user_booklist,
     user_booklist_update,
     BookCreateView,
-    ReviewCreateView,
+    review_create,
     review_update_view,
 )
 
@@ -17,7 +17,7 @@ app_name = "books"
 urlpatterns = [
     path("", BookListView.as_view(), name="books"),
     path("create/", BookCreateView.as_view(), name="create"),
-    path("review-create/", ReviewCreateView.as_view(), name="review_create"),
+    path("review-create/", review_create, name="review_create"),
     path("<slug>/review-update/", review_update_view, name="review_update"),
     path(
         "recommendations/",

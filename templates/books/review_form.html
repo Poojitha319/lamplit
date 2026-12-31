@@ -1,17 +1,12 @@
 {% extends 'base.html' %}
-
+{% block title %}Edit your review | Fidele{% endblock %}
 {% block content %}
-<br><br><br><br>
-<div class="container">
-    <div class="col-md-6 mx-auto">
-        <h3>Edit your review</h3> <br>
-        <form action="" method="POST">{% csrf_token %}
-            {{ form.user }}
-            {{ form.book }}
-            {{ form.review }} <br>
-            <input type="submit" class="btn btn-primary" value="Update review">
-        </form>
-    </div>
+<div class="page">
+    <div class="page-head"><div><h1>Edit your review</h1></div></div>
+    <form class="form" method="POST">
+        {% csrf_token %}
+        {% include 'snippets/fields.html' %}
+        <div><button class="btn" type="submit">Save changes</button></div>
+    </form>
 </div>
-<br><br><br><br>
 {% endblock %}

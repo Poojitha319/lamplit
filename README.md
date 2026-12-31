@@ -2,7 +2,7 @@
 
 **Find your next book, save it for tonight, and see what other readers thought of it.**
 
-I love reading, but I kept running into the same problem: I couldn't find my next book. I started this project to solve that, left it unfinished, and came back to complete it with help from Claude, an AI assistant.
+I love reading, but I kept running into the same problem: I couldn't find my next book. I started this project to solve that, left it unfinished, and came back to complete it.
 
 > **Credit:** Lamplit is built on [django-book-sharing](https://github.com/adilmohak/django-book-sharing) by [Adil Mohak](https://github.com/adilmohak), used under the MIT License. See [What changed in this version](#what-changed-in-this-version) for what is new here.
 
